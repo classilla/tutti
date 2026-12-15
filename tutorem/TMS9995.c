@@ -14,6 +14,8 @@ int extra = 0; // leftover cycles from Decrementer batching
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include <SDL/SDL.h>
 
@@ -517,12 +519,12 @@ inline void WriteTWord(TWORD *address, TWORD value)
 #if DEBUG
 	char Buffer[50];
 #endif
-	int shortAddress = (int)address - (int)memoryMap;
+	ptrdiff_t shortAddress = (TBYTE *)address - memoryMap;
 
-	if (UNLIKELY((int)address & 0x01))
+	if (UNLIKELY((uintptr_t)address & 0x01))
 	{
 #if DEBUG
-		sprintf(Buffer, "Write to odd address 0x%04x at PC=0x%04x.\n", (int)((int)address - (int)memoryMap), CPU_Registers.PC);
+		sprintf(Buffer, "Write to odd address 0x%04x at PC=0x%04x.\n", (int)shortAddress, CPU_Registers.PC);
 		OutputDebugString_(Buffer);
 #endif
 		(address)-=1;
@@ -532,7 +534,7 @@ inline void WriteTWord(TWORD *address, TWORD value)
 #if DEBUG
 	if (shortAddress < 0xC000 && shortAddress != 0x8000)
 	{
-		sprintf(Buffer, "Write to ROM address 0x%x at PC=0x%04x.\n", shortAddress, CPU_Registers.PC);
+		sprintf(Buffer, "Write to ROM address 0x%x at PC=0x%04x.\n", (int)shortAddress, CPU_Registers.PC);
 		OutputDebugString_(Buffer);
 		gDebugger.breakpointHit = 1;
 	}
@@ -543,7 +545,7 @@ inline void WriteTWord(TWORD *address, TWORD value)
 #if DEBUG
 	if (shortAddress < 0xF000 && shortAddress != 0xE002 && shortAddress != 0xE000 && shortAddress != 0x8000)
 	{
-		sprintf(Buffer, "PC:0x%04x 0x%04X = 0x%04x.\n", CPU_Registers.PC, shortAddress, value);
+		sprintf(Buffer, "PC:0x%04x 0x%04X = 0x%04x.\n", CPU_Registers.PC, (int)shortAddress, value);
 		OutputDebugString_(Buffer);
 	}
 #endif
@@ -641,12 +643,12 @@ void WriteTByte(TBYTE *address, TBYTE value)
 #if DEBUG
 	char Buffer[50];
 #endif
-	int shortAddress = (int)address - (int)memoryMap;
+	ptrdiff_t shortAddress = (TBYTE *)address - memoryMap;
 
 #if DEBUG
 	if (shortAddress < 0xC000)
 	{
-		sprintf(Buffer, "Write to ROM address 0x%x at PC=0x%04x.\n", shortAddress, CPU_Registers.PC);
+		sprintf(Buffer, "Write to ROM address 0x%x at PC=0x%04x.\n", (int)shortAddress, CPU_Registers.PC);
 		OutputDebugString_(Buffer);
 		exit(1);
 		gDebugger.breakpointHit = 1;
@@ -658,7 +660,7 @@ void WriteTByte(TBYTE *address, TBYTE value)
 #if DEBUG
 	if (shortAddress < 0xF000 && shortAddress != 0xE002 && shortAddress != 0xE000 && shortAddress != 0x8000)
 	{
-		sprintf(Buffer, "PC:0x%04x 0x%04X = 0x%02x.\n", CPU_Registers.PC, shortAddress, value);
+		sprintf(Buffer, "PC:0x%04x 0x%04X = 0x%02x.\n", CPU_Registers.PC, (int)shortAddress, value);
 		OutputDebugString_(Buffer);
 	}
 #endif
@@ -682,9 +684,9 @@ TWORD ReadTWord(TWORD *address)
 #if DEBUG
 	char Buffer[50];
 #endif
-	TWORD shortAddress = (int)address - (int)memoryMap;
+	TWORD shortAddress = (TWORD)((TBYTE *)address - memoryMap);
 
-	if (UNLIKELY((int)address & 0x01))
+	if (UNLIKELY((uintptr_t)address & 0x01))
 	{
 		//gDebugger.breakpointHit = 1;
 		//sprintf(Buffer, "Read from odd address 0x%04x at PC=0x%04x.\n", (int)((int)address - (int)memoryMap), CPU_Registers.PC);
@@ -715,7 +717,7 @@ TBYTE ReadTByte(TBYTE *address)
 #if DEBUG
 	char Buffer[50];
 #endif
-	TWORD shortAddress = (int)address - (int)memoryMap;
+	TWORD shortAddress = (TWORD)((TBYTE *)address - memoryMap);
 
 	if (shortAddress == 0xE000) {
 		*((TBYTE *)address) = TMS9918_ReadFromVDPData();

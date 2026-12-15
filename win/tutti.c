@@ -214,13 +214,13 @@ void AddMenus(HWND hwnd) {
 	AppendMenu(hSubMenu, MF_STRING, ID_FILE_LOAD_SNAPSHOT, "Load Snapshot...\tF6");
 	AppendMenu(hSubMenu, MF_SEPARATOR, ID_SEPARATOR, "-"); 
 	AppendMenu(hSubMenu, MF_STRING, ID_FILE_EXIT, "Exit\tAlt+F4");
-	AppendMenu(hMenu, MF_STRING | MF_POPUP, (UINT)hSubMenu, "File");
+	AppendMenu(hMenu, MF_STRING | MF_POPUP, (UINT_PTR)hSubMenu, "File");
 
 	// Edit
 	// Paste as Keystrokes
 	hSubMenu = CreatePopupMenu();
 	AppendMenu(hSubMenu, MF_STRING, ID_EDIT_PASTE_AS_K, "Paste as Keystrokes\tCtrl+V");
-	AppendMenu(hMenu, MF_STRING | MF_POPUP, (UINT)hSubMenu, "Edit");
+	AppendMenu(hMenu, MF_STRING | MF_POPUP, (UINT_PTR)hSubMenu, "Edit");
 
 	// Emulation
 	// Reset / Step in Debugger // Turbo / Sync IRQ3 to System Clock
@@ -230,13 +230,13 @@ void AddMenus(HWND hwnd) {
 	AppendMenu(hSubMenu, MF_SEPARATOR, ID_SEPARATOR, "-"); 
 	AppendMenu(hSubMenu, MF_STRING, ID_EMULATION_TURBO, "Turbo\tCtrl+B");
 	AppendMenu(hSubMenu, MF_STRING, ID_EMULATION_SYNC_IRQ3, "Sync IRQ3 to System Clock\tCtrl+F");
-	AppendMenu(hMenu, MF_STRING | MF_POPUP, (UINT)hSubMenu, "Emulation");
+	AppendMenu(hMenu, MF_STRING | MF_POPUP, (UINT_PTR)hSubMenu, "Emulation");
 
 	// Help
 	// About Tutti II...
 	hSubMenu = CreatePopupMenu();
 	AppendMenu(hSubMenu, MF_STRING, ID_HELP_ABOUT, "About Tutti...");
-	AppendMenu(hMenu, MF_STRING | MF_POPUP, (UINT)hSubMenu, "Help");
+	AppendMenu(hMenu, MF_STRING | MF_POPUP, (UINT_PTR)hSubMenu, "Help");
 
 	// The Mac OS X specific "Window" menu is not needed here.
         SetMenu(hwnd, hMenu);
