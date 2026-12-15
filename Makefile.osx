@@ -11,7 +11,7 @@ CC=gcc -arch ppc750 -arch ppc7400 -arch i386
 #CFLAGS=-I. -g -DDEBUG=1
 #CFLAGS=-I. -g -O3 -mdynamic-no-pic
 CFLAGS=-I. -O3 -mdynamic-no-pic
-OBJS=tutorem/Core.o tutorem/Debugger.o tutorem/Disassemble.o osx/SDLMain.o tutorem/TMS9918ANL.o tutorem/TMS9995.o tutorem/SN76489AN.o osx/tutti.o
+OBJS=tutorem/Core.o tutorem/Debugger.o tutorem/Disassemble.o osx/SDLMain.o tutorem/TMS9918ANL.o tutorem/TMS9995.o tutorem/SN76489AN.o tutorem/Tanam.o osx/tutti.o
 DISAS_OBJS=tutorem/Disassemble.o osx/dutti.o
 
 _default: dutti tutti libs/SDL assets/tutti.icns osx/Info.plist

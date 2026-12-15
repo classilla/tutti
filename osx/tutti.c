@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <fcntl.h>
+#include <string.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 
@@ -12,6 +13,7 @@
 #include "tutorem/SN76489AN.h"
 #include "tutorem/TMS9918ANL.h"
 #include "tutorem/Debugger.h"
+#include "tutorem/Tanam.h"
 
 char TT_ROM1[32768], TT_ROM2[16384];
 
@@ -328,6 +330,7 @@ int main(int argc, char *argv[])
 	SDL_TimerID frameclock;
 	int factor = 1000000/FPS;
 	int runticks = TICKSPERFRAME;
+	int i;
 	int vdpFrame = 0;
 #if ENABLE_AUDIO
 	SDL_AudioSpec *desired = malloc(sizeof(SDL_AudioSpec));
@@ -362,11 +365,15 @@ int main(int argc, char *argv[])
 	atexit(SDL_Quit);
 #endif
 
-	LoadROM(pathToTutor1(), pathToTutor2());
+	if (Tanam_ParseArguments(argc, argv)) exit(-1);
+	if (gTanamEnabled) {
+		if (Tanam_LoadImages(TT_ROM1, TT_ROM2)) exit(-1);
+	} else
+		LoadROM(pathToTutor1(), pathToTutor2());
 	resetTutor();
 
-	if (argc == 2 && !strncmp(argv[1], "-d", 2))
-		gDebugger.breakpointHit = 1;
+	for (i = 1; i < argc; i++)
+		if (!strcmp(argv[i], "-d")) gDebugger.breakpointHit = 1;
 
 	gCycle = 0;
 	while (!gQuitWhenAble)
@@ -557,6 +564,8 @@ void PollKeyboard()
 						pastepos = pastechars; // halt
 						return;
 					}
+					// Paste timing follows the Tutor BIOS.
+					if (gTanamEnabled) return;
 					pasteboard =
 						getPastedText(&pastechars);
 					if (pastechars) {

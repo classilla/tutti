@@ -21,6 +21,7 @@ int extra = 0; // leftover cycles from Decrementer batching
 
 #include "TMS9995.h"
 #include "SN76489AN.h"
+#include "Tanam.h"
 #include "TMS9918ANL.h"
 #include "Debugger.h"
 
@@ -376,6 +377,9 @@ void TMS9995_ExecuteInstruction()
 
 //fprintf(stdout, "%04x %04x\n", CPU_Registers.PC, instruction);
 
+	// The shortcuts and traps below belong to the Tutor ROMs.
+	if (gTanamEnabled) goto execute;
+
 	// Shortcuts to speed up certain critical areas.
 	if (instruction == 0x8360) {
 		// The instruction is already endian correct, but we're
@@ -508,6 +512,7 @@ void TMS9995_ExecuteInstruction()
 		return;
 	}
 
+execute:
 	oldPC = CPU_Registers.PC;
 	cycles = CoreOp();
 	gCycle += cycles;
@@ -533,6 +538,10 @@ inline static void CommonTapeOutput(int bit)
 	TapeOutput(bit);
 }
 
+// ROM on the ESE adapter or the Tanam board, where writes have no effect.
+#define TANAM_ROM(x) (gTanamEnabled && ((x) < 0x6000 || ((x) >= 0x8000 && (x) < 0xC000)))
+#define TANAM_RAM(x) (gTanamEnabled && (((x) & 0xE000) == 0x6000 || ((x) & 0xE000) == 0xC000))
+
 // Arrange these with most likely hit first.
 inline void WriteTWord(TWORD *address, TWORD value)
 {
@@ -551,8 +560,10 @@ inline void WriteTWord(TWORD *address, TWORD value)
 		(shortAddress)-=1;
 	}
 
+	if (TANAM_ROM(shortAddress)) return;
+
 #if DEBUG
-	if (shortAddress < 0xC000 && shortAddress != 0x8000)
+	if (shortAddress < 0xC000 && shortAddress != 0x8000 && !TANAM_RAM(shortAddress))
 	{
 		sprintf(Buffer, "Write to ROM address 0x%x at PC=0x%04x.\n", (int)shortAddress, CPU_Registers.PC);
 		OutputDebugString_(Buffer);
@@ -665,8 +676,10 @@ void WriteTByte(TBYTE *address, TBYTE value)
 #endif
 	ptrdiff_t shortAddress = (TBYTE *)address - memoryMap;
 
+	if (TANAM_ROM(shortAddress)) return;
+
 #if DEBUG
-	if (shortAddress < 0xC000)
+	if (shortAddress < 0xC000 && !TANAM_RAM(shortAddress))
 	{
 		sprintf(Buffer, "Write to ROM address 0x%x at PC=0x%04x.\n", (int)shortAddress, CPU_Registers.PC);
 		OutputDebugString_(Buffer);
@@ -724,6 +737,8 @@ TWORD ReadTWord(TWORD *address)
 		return *address;
 	}
 
+	if (TANAM_RAM(shortAddress)) return *address;
+
 	if ((shortAddress < 0xE000 && shortAddress > 0xBFFF) || (shortAddress > 0xE002 && shortAddress < 0xF000))
 	{
 		*((TWORD *)address) = 0x0000;
@@ -747,6 +762,8 @@ TBYTE ReadTByte(TBYTE *address)
 		*((TBYTE *)address) = TMS9918_ReadStatusRegister();
 		return *address;
 	}
+
+	if (TANAM_RAM(shortAddress)) return *address;
 
 	if ((shortAddress < 0xE000 && shortAddress > 0xBFFF) || (shortAddress > 0xE002 && shortAddress < 0xF000))
 	{
@@ -945,17 +962,19 @@ TWORD CLA_GetCRUWord(int bits)
 		case 0xEC50:
 			// Controller 2 also detected here.
 			// 0x01, 0x02 apparently unused
-			if (gKeyboard[SDLK_EQUALS] || gKeyboard[SDLK_KP0]) // handaku // SL
+			// The keypad also drives controller 2 for the Tutor ROMs. TI
+			// programs read both, so there it is controller 1 only.
+			if (gKeyboard[SDLK_EQUALS] || (!gTanamEnabled && gKeyboard[SDLK_KP0])) // handaku // SL
 				testvalue |= 0x04;
-			if (gKeyboard[SDLK_BACKQUOTE] || gKeyboard[SDLK_KP_PERIOD]) // _ // SR
+			if (gKeyboard[SDLK_BACKQUOTE] || (!gTanamEnabled && gKeyboard[SDLK_KP_PERIOD])) // _ // SR
 				testvalue |= 0x08;
-			if (gKeyboard[SDLK_QUOTE] || gKeyboard[SDLK_KP5]) // : // down
+			if (gKeyboard[SDLK_QUOTE] || (!gTanamEnabled && gKeyboard[SDLK_KP5])) // : // down
 				testvalue |= 0x10;
-			if (gKeyboard[SDLK_LEFTBRACKET] || gKeyboard[SDLK_KP4]) // left
+			if (gKeyboard[SDLK_LEFTBRACKET] || (!gTanamEnabled && gKeyboard[SDLK_KP4])) // left
 				testvalue |= 0x20;
-			if (gKeyboard[SDLK_SLASH] || gKeyboard[SDLK_KP8]) // up
+			if (gKeyboard[SDLK_SLASH] || (!gTanamEnabled && gKeyboard[SDLK_KP8])) // up
 				testvalue |= 0x40;
-			if (gKeyboard[SDLK_RIGHTBRACKET] || gKeyboard[SDLK_KP6]) // right
+			if (gKeyboard[SDLK_RIGHTBRACKET] || (!gTanamEnabled && gKeyboard[SDLK_KP6])) // right
 				testvalue |= 0x80;
 			break;
 		case 0xEC60:
