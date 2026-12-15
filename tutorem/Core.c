@@ -45,11 +45,7 @@ TBYTE lastparity;  /* rather than handling ST_OP directly, we copy the last valu
 #define readword(x) TMS9995_FetchWord(x)
 #define writeword(x,y) TMS9995_WriteWord(x,y)
 inline TBYTE readbyte(TWORD addr) {
-	TWORD value = readword(addr & 0xfffe);
-	if (addr & 1)
-		return (value & 0xff);
-	else
-		return (value >> 8);
+	return TMS9995_FetchByte(addr);
 }
 #define writebyte(x,y) TMS9995_WriteByte(x,y)
 #define IMASK       (CPU_Registers.ST & 0x0F)

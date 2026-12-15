@@ -9,6 +9,7 @@ inline TWORD TMS9995_GetNextInstruction();
 void TMS9995_ExecuteInstruction();
 
 TWORD TMS9995_FetchWord(TWORD address);
+TBYTE TMS9995_FetchByte(TWORD address);
 void TMS9995_WriteWord(TWORD address, TWORD value);
 void TMS9995_WriteByte(TWORD address, TBYTE value);
 

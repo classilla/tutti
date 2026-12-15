@@ -117,6 +117,8 @@ extern int gPastewait;
 extern int runDebugEnabled;
 extern char gKeyboard[SDLK_LAST];
 int gDecrementerEnabled=0, gDecrementerMode=0, gBasicBreak=0, gHandlerBreak=0;
+/* An expired decrementer stays pending until the mask allows level 3. */
+int gDecrementerPending=0;
 
 inline TWORD SwitchEndianAlways(TWORD *thisWord)
 {
@@ -171,6 +173,9 @@ void TMS9995_Init(char *ROM1, char *ROM2)
 	CPU_Registers.ST = 0x0000;
 	decrementerBase = 0x0000;
 	extra = 0;
+	gDecrementerEnabled = 0;
+	gDecrementerMode = 0;
+	gDecrementerPending = 0;
 
 	SwitchEndian(&CPU_Registers.WP);
 	SwitchEndian(&CPU_Registers.PC);
@@ -254,7 +259,8 @@ void TMS9995_DecDecrementer(int clocks)
 	TWORD reload;
 	int decval, effclocks;
 	
-	if (!decrementerBase) return; // no decrementer until activated
+	if (!decrementerBase || !gDecrementerEnabled || gDecrementerMode)
+		return; // not activated, or in (unsupported) event counter mode
 	
 	SwitchEndian(&decrementer);
 	decval = (int)decrementer;
@@ -274,7 +280,7 @@ void TMS9995_DecDecrementer(int clocks)
 		extra += 2;
 		SwitchEndian(&reload);
 		*(TWORD *)(memoryMap+0xFFFA) = reload;
-		TMS9995_TriggerInterrupt(0x03);
+		gDecrementerPending = 1;
 	} else {
 		reload = (TWORD)decval;
 		SwitchEndian(&reload);
@@ -307,6 +313,11 @@ inline TWORD TMS9995_FetchWord(TWORD address)
 	TWORD value = (TWORD)ReadTWord((TWORD *)(memoryMap+address));
 	SwitchEndian(&value);
 	return value;
+}
+
+inline TBYTE TMS9995_FetchByte(TWORD address)
+{
+	return ReadTByte((TBYTE *)(memoryMap+address));
 }
 
 inline void TMS9995_WriteWord(TWORD address, TWORD rvalue)
@@ -501,6 +512,15 @@ void TMS9995_ExecuteInstruction()
 	cycles = CoreOp();
 	gCycle += cycles;
 	TMS9995_DecDecrementer(cycles);
+
+	// Take a pending level 3 interrupt at the instruction boundary, except
+	// directly after XOP or BLWP, which the 9995 does not interrupt.
+	if (gDecrementerPending && TMS9995_GetInterruptMask() >= 3 &&
+		(instruction & 0xfc00) != 0x2c00 &&
+		(instruction & 0xffc0) != 0x0400) {
+		gDecrementerPending = 0;
+		TMS9995_TriggerInterrupt(0x03);
+	}
 }
 
 inline static void CommonTapeOutput(int bit)
@@ -744,9 +764,10 @@ void CLA_SetCRUBit(int bit, signed char displacement)
 {
 	int R12;
 
-	R12 = CPU_WP_Registers->R12;
-	SwitchEndian((TWORD *)&R12);
-	R12 += displacement;
+	// Read R12 through the current WP; CPU_WP_Registers is not updated by LWPI.
+	R12 = TMS9995_GetRegister(12);
+	// The displacement counts bits, and CRU bits are at even addresses.
+	R12 += displacement * 2;
 	switch (R12)
 	{
 
