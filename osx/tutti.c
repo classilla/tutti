@@ -63,6 +63,8 @@ int gCurrentBit=0;
 /* Empirically selected to match the real machine refresh rate. */
 #define FPSDIVISOR 30
 #define TICKSPERFRAME	(CLOCKSPEED / FPS)
+/* The VDP sets its frame flag 60 times a second, however often we redraw. */
+#define VDPFRAME	(FPS / 60)
 /* Additional frames to skip when in warp. More than
    this yields little additional CPU overhead and interferes with visual
    understanding. */
@@ -326,6 +328,7 @@ int main(int argc, char *argv[])
 	SDL_TimerID frameclock;
 	int factor = 1000000/FPS;
 	int runticks = TICKSPERFRAME;
+	int vdpFrame = 0;
 #if ENABLE_AUDIO
 	SDL_AudioSpec *desired = malloc(sizeof(SDL_AudioSpec));
 
@@ -390,6 +393,10 @@ int main(int argc, char *argv[])
 		}
 
 		gCycle -= TICKSPERFRAME;
+		if (++vdpFrame >= VDPFRAME) {
+			VDP_Registers.ST |= VDP_ST_FLAG_F; // cleared by reading status
+			vdpFrame = 0;
+		}
 		if (gResetWhenAble)
 			resetTutor();
 
@@ -397,7 +404,6 @@ int main(int argc, char *argv[])
 		if (frameCountDown++ >= FPSDIVISOR+gWarpSpeed) {
 			TMS9918_Redraw();
 			frameCountDown = 0;
-			VDP_Registers.ST &= ~VDP_ST_FLAG_F;
 		}
 		if (!gForceSync)
 		{

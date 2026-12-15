@@ -68,6 +68,7 @@ unsigned char VDP_MemoryMap[16384];
 // This has to be global for gcc < 4.4 or it isn't aligned.
 Uint16 pixels[49152] ALIGN16;
 TBYTE lastByte=0x00;
+static TBYTE readAhead=0x00;
 TWORD VDPUsingAddress=0x0000;
 int skipupdate = 0;
 
@@ -249,6 +250,9 @@ int TMS9918_Init()
 
 	VDP_Registers.MP = 0x0000;
 	VDP_Registers.ST = 0x0000;	
+	lastByte = 0x00;
+	readAhead = 0x00;
+	writeMode = WM_NOTSTARTED;
 	for (y=0 ; y<8 ; y++)
 		VDP_Registers.Registers[y] = 0x0000;	
 
@@ -274,6 +278,9 @@ void TMS9918_WriteToVDPRegister(TBYTE byte)
 	case 0x00:
 		writeMode = WM_NOTSTARTED;
 		VDP_Registers.MP = lastByte + ((byte & 0x3F) << 8);
+		// Setting a read address fills the read-ahead buffer at once.
+		readAhead = VDP_MemoryMap[VDP_Registers.MP];
+		VDP_Registers.MP = (VDP_Registers.MP + 1) & 0x3FFF;
 		return;
 	case 0x40:
 		writeMode = WM_WAITINGFORDATA;
@@ -308,19 +315,27 @@ gDebugger.breakpointHit = 1;
 }
 */
 	
-	VDP_MemoryMap[VDP_Registers.MP++] = byte; //memoryMap[0xE000];
+	VDP_MemoryMap[VDP_Registers.MP] = byte; //memoryMap[0xE000];
+	VDP_Registers.MP = (VDP_Registers.MP + 1) & 0x3FFF;
+	readAhead = byte;
 }
 
 inline TBYTE TMS9918_ReadFromVDPData()
 {
-	return VDP_MemoryMap[VDP_Registers.MP++];
+	TBYTE value = readAhead;
+
+	readAhead = VDP_MemoryMap[VDP_Registers.MP];
+	VDP_Registers.MP = (VDP_Registers.MP + 1) & 0x3FFF;
+	return value;
 }
 
 inline TBYTE TMS9918_ReadStatusRegister()
 {
 	TBYTE OldST = VDP_Registers.ST;
-	VDP_Registers.ST |= VDP_ST_FLAG_F;
-	return VDP_Registers.ST;
+	// Reading status clears the flags and abandons a half-written address.
+	VDP_Registers.ST &= 0x1F;
+	writeMode = WM_NOTSTARTED;
+	return OldST;
 }
 
 inline void TMS9918_Update() 
@@ -387,7 +402,7 @@ void TMS9918_DrawCharacter_Mode0(int cx, int cy, TBYTE character)
 	int cy8 = cy << 3;
 	int ch8 = character << 3;
 
-	characterOffset = (VDP_Registers.Registers[4]) << 11;
+	characterOffset = (VDP_Registers.Registers[4] & 0x07) << 11;
 
 	// Mode 0. Compute palette once.
 	paletteIndex = VDP_MemoryMap[(VDP_Registers.Registers[3]<<6)+(character>>3)];
@@ -512,7 +527,7 @@ void TMS9918_DrawSprites()
 	int scale, scalebit, size, extent, current;
 	TMS9918_SpriteData *displayList[4];
 	int displayLine[4];
-	uintptr_t baseAddress = (uintptr_t)VDP_MemoryMap+(VDP_Registers.Registers[5] << 7);
+	uintptr_t baseAddress = (uintptr_t)VDP_MemoryMap+((VDP_Registers.Registers[5] & 0x7F) << 7);
 
 	// Optimization: if the first sprite's Y position is 209, we can
 	// just abort, as we will never render sprites on any line.
@@ -601,7 +616,7 @@ void TMS9918_DrawSprites()
 				if (!paletteIndex) continue;
 
 				spriteGraphic =
-(TBYTE *)(VDP_MemoryMap+(VDP_Registers.Registers[6] << 11)+((currentSprite->id)<<3));
+(TBYTE *)(VDP_MemoryMap+((VDP_Registers.Registers[6] & 0x07) << 11)+((currentSprite->id)<<3));
 				spriteLine = (TBYTE *)(spriteGraphic + displayLine[s]);
 				cx = currentSprite->x;
 				cy = currentSprite->y+1;
@@ -769,7 +784,7 @@ void TMS9918_Redraw()
 		return;
 	}
 
-	characterPointer = VDP_MemoryMap+(VDP_Registers.Registers[2] << 10);
+	characterPointer = VDP_MemoryMap+((VDP_Registers.Registers[2] & 0x0F) << 10);
 	if (VDP_Registers.Registers[0] & 0x02) {
 #define ROW TMS9918_Redraw_Row_Mode2(characterPointer, currentCharacter);\
 		characterPointer += 32;\
